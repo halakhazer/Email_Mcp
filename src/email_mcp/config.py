@@ -1,0 +1,59 @@
+"""Application configuration loaded from environment variables / .env."""
+
+from __future__ import annotations
+
+from functools import lru_cache
+from pathlib import Path
+from typing import Literal
+
+from pydantic import field_validator, model_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+# Minimal scopes needed for reading, composing, and sending Gmail messages.
+GMAIL_SCOPES = [
+    "https://www.googleapis.com/auth/gmail.readonly",
+    "https://www.googleapis.com/auth/gmail.send",
+]
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
+
+    # Google OAuth
+    google_credentials_file: Path = Path("./credentials.json")
+    google_token_file: Path = Path("./token.json")
+
+    # LLM
+    llm_provider: Literal["anthropic", "openai"] = "anthropic"
+    llm_model: str = "claude-haiku-4-5-20251001"
+    anthropic_api_key: str | None = None
+    openai_api_key: str | None = None
+
+    # MCP server
+    mcp_transport: Literal["stdio", "http"] = "stdio"
+    mcp_http_port: int = 8000
+
+    # Logging
+    log_level: str = "INFO"
+
+    @field_validator("google_credentials_file", "google_token_file")
+    @classmethod
+    def _absolute(cls, v: Path) -> Path:
+        return v.expanduser().resolve()
+    
+    @model_validator(mode="after")
+    def _check_llm_key(self) -> "Settings":
+        if self.llm_provider == "anthropic" and not self.anthropic_api_key:
+            raise ValueError("ANTHROPIC_API_KEY is required when LLM_PROVIDER=anthropic")
+        if self.llm_provider == "openai" and not self.openai_api_key:
+            raise ValueError("OPENAI_API_KEY is required when LLM_PROVIDER=openai")
+        return self
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()
