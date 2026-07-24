@@ -1,0 +1,10 @@
+.env
+credentials.json
+token.json
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+*.log
