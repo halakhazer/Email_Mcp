@@ -9,13 +9,6 @@ from typing import Literal
 from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-# Minimal scopes needed for reading, composing, and sending Gmail messages.
-GMAIL_SCOPES = [
-    "https://www.googleapis.com/auth/gmail.readonly",
-    "https://www.googleapis.com/auth/gmail.send",
-]
-
-
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_file=".env",
