@@ -11,6 +11,7 @@ src/email_mcp/errors.py
 src/email_mcp/logging_setup.py
 src/email_mcp/mcp_server.py
 src/email_mcp/models.py
+src/email_mcp/tool_logging.py
 src/email_mcp/auth/__init__.py
 src/email_mcp/auth/google_oauth.py
 src/email_mcp/providers/__init__.py
@@ -26,3 +27,8 @@ src/mcp_email.egg-info/dependency_links.txt
 src/mcp_email.egg-info/entry_points.txt
 src/mcp_email.egg-info/requires.txt
 src/mcp_email.egg-info/top_level.txt
+tests/test_confirmation_gate.py
+tests/test_error_mapping.py
+tests/test_list_pagination.py
+tests/test_parsing.py
+tests/test_reply_threading.py

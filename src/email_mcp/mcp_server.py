@@ -30,6 +30,7 @@ from email_mcp.logging_setup import configure_logging
 from email_mcp.models import EmailDetail, EmailPage, SendResult
 from email_mcp.providers.gmail.client import GmailHttpClient
 from email_mcp.providers.gmail.provider import GmailProvider
+from email_mcp.tool_logging import log_tool
 
 logger = logging.getLogger(__name__)
 
@@ -56,7 +57,7 @@ def _provider() -> GmailProvider:
 @asynccontextmanager
 async def lifespan(_server: FastMCP) -> AsyncGenerator[None]:
     """Build resources on startup; tear down the httpx client on shutdown."""
-    configure_logging(settings.log_level)
+    configure_logging(settings.log_level, settings.log_file)
     logger.info("Starting email MCP server.")
 
     http_client = httpx.AsyncClient(timeout=30.0)
@@ -77,6 +78,7 @@ async def lifespan(_server: FastMCP) -> AsyncGenerator[None]:
 mcp: FastMCP = FastMCP("email-mcp", lifespan=lifespan)
 
 @mcp.tool
+@log_tool
 async def list_emails(
     unread_only: bool = False,
     sender: str | None = None,
@@ -115,6 +117,7 @@ async def list_emails(
 
 
 @mcp.tool
+@log_tool
 async def read_email(message_id: str) -> EmailDetail:
     """Fetch the full content of one message, including its readable body.
 
@@ -132,6 +135,7 @@ async def read_email(message_id: str) -> EmailDetail:
 
 
 @mcp.tool
+@log_tool
 async def search_emails(
     query: str,
     max_results: int = 20,
@@ -159,6 +163,7 @@ async def search_emails(
 
 
 @mcp.tool
+@log_tool
 async def send_email(
     to: list[str],
     subject: str,
@@ -186,6 +191,7 @@ async def send_email(
 
 
 @mcp.tool
+@log_tool
 async def reply_to_email(
     message_id: str,
     body: str,
