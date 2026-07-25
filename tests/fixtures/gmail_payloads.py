@@ -78,6 +78,12 @@ MULTIPART_MESSAGE = {
                 "headers": [],
                 "body": {"data": _b64("<p>HTML version of the meeting note.</p>")},
             },
+            {
+                "mimeType": "application/pdf",
+                "filename": "report.pdf",
+                "headers": [],
+                "body": {"size": 12345, "attachmentId": "att1"},
+            },
         ],
     },
 }

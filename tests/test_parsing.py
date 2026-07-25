@@ -59,3 +59,15 @@ def test_decode_b64url_handles_missing_padding():
 
 def test_extract_body_never_raises_on_empty():
     assert parsing.extract_body({}) == ""
+
+def test_extract_attachments():
+    atts = parsing.extract_attachments(MULTIPART_MESSAGE["payload"])
+    assert len(atts) == 1
+    assert atts[0]["filename"] == "report.pdf"
+    assert atts[0]["mime_type"] == "application/pdf"
+    assert atts[0]["size_bytes"] == 12345
+
+
+def test_no_attachments_on_plain_message():
+    atts = parsing.extract_attachments(PLAIN_TEXT_MESSAGE["payload"])
+    assert atts == []

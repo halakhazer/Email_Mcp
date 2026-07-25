@@ -104,6 +104,27 @@ def extract_body(payload: dict) -> str:
 
     return text
 
+def extract_attachments(payload: dict) -> list[dict]:
+    """Collect attachment metadata from a message payload.
+ 
+    A part is an attachment if it has a non-empty filename. We return plain
+    dicts (filename/mime_type/size_bytes) so this module stays free of model
+    imports; the provider maps them to Attachment.
+    """
+    attachments: list[dict] = []
+    for part in walk_parts(payload):
+        filename = part.get("filename", "")
+        if not filename:
+            continue
+        body = part.get("body", {})
+        attachments.append(
+            {
+                "filename": filename,
+                "mime_type": part.get("mimeType", "application/octet-stream"),
+                "size_bytes": int(body.get("size", 0)),
+            }
+        )
+    return attachments
 
 def parse_addresses(header_value: str) -> list[str]:
     """Split a To/Cc header into a list of bare email addresses.

@@ -16,6 +16,13 @@ from datetime import datetime
 from pydantic import BaseModel, ConfigDict, Field
 
 
+class Attachment(BaseModel):
+    """Metadata for one attachment. Content is not downloaded."""
+ 
+    filename: str = Field(description="Original file name of the attachment.")
+    mime_type: str = Field(description="MIME type, e.g. application/pdf.")
+    size_bytes: int = Field(description="Size of the attachment in bytes.")
+
 class EmailSummary(BaseModel):
     """Lightweight message metadata returned by list/search (no body)."""
 
@@ -44,6 +51,11 @@ class EmailDetail(EmailSummary):
         default="",
         description="Readable plain-text body. HTML is converted to text; "
         "very long bodies are truncated with a marker.",
+    )
+    attachments: list[Attachment] = Field(
+        default_factory=list,
+        description="Attachment metadata (names, types, sizes). Content is "
+        "not downloaded.",
     )
 
 

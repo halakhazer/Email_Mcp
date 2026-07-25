@@ -182,8 +182,5 @@ tests/                  mocked provider tests
 - **Body truncation.** Very long email bodies are truncated (~4000 chars) to keep the agent's context manageable.
 
 ## With more time
-
-- Streamable HTTP transport exercised end-to-end (the switch is implemented behind `MCP_TRANSPORT` but stdio is the tested path).
-- Structured per-tool invocation logging (inputs, outcome, latency).
-- Attachment metadata in `read_email`.
+- Attachment content download is out of scope, but metadata is included.
 - A minimal web UI in place of the CLI.

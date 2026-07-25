@@ -12,7 +12,7 @@ import asyncio
 from datetime import date, datetime
 
 from email_mcp.errors import NotFoundError, ValidationError
-from email_mcp.models import EmailDetail, EmailPage, EmailSummary, SendResult 
+from email_mcp.models import Attachment, EmailDetail, EmailPage, EmailSummary, SendResult 
 from email_mcp.providers.gmail.client import GmailHttpClient
 from email_mcp.providers.gmail import parsing, compose
 
@@ -135,6 +135,9 @@ class GmailProvider:
 
         payload = data.get("payload", {})
         headers = parsing.extract_headers(payload)
+        attachments = [
+            Attachment(**a) for a in parsing.extract_attachments(payload)
+        ]
         return EmailDetail(
             id=data["id"],
             thread_id=data["threadId"],
@@ -146,6 +149,7 @@ class GmailProvider:
             snippet=data.get("snippet", ""),
             unread=parsing.is_unread(data),
             body_text=parsing.extract_body(payload),
+            attachments=attachments,
         )
 
     @staticmethod
