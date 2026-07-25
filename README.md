@@ -48,7 +48,7 @@ You: Reply to the latest one from Sarah and say I'll send the numbers Thursday.
 ## Architecture
 
 ```
-┌──────────────┐   stdio           ┌──────────────┐   HTTPS      ┌───────────┐
+┌──────────────┐   stdio or HTTP   ┌──────────────┐   HTTPS      ┌───────────┐
 │   CLI chat   │   (JSON-RPC/MCP)  │  MCP Server  │  OAuth2      │   Gmail   │
 │    loop      │◄─────────────────►│  (FastMCP)   │  Bearer      │    API    │
 │              │                   │              │◄────────────►│           │
@@ -81,6 +81,36 @@ The Gmail API needs an OAuth 2.0 client. To set it up.
 
 This project's consent screen is in **Testing** status, so only pre-approved test users can authorize. Restricted Gmail scopes can't be published without a lengthy Google verification, so Testing mode is the intended path for this project.
 
+---
+
+## Transports
+ 
+The system runs over either transport.
+ 
+**stdio (default).** The agent launches the server as a subprocess automatically:
+ 
+```bash
+python -m email_agent.cli
+```
+ 
+**Streamable HTTP.** The server runs as its own process and the agent connects to it over HTTP. You must have `MCP_TRANSPORT=http` changed in the .env file, and the server must be started first.
+
+```
+# in .env
+MCP_TRANSPORT=http
+```
+Then start the server first, and the agent in a second terminal:
+
+```bash
+# Terminal 1: start the server
+python -m email_mcp.mcp_server     # binds http://127.0.0.1:8000/mcp
+ 
+# Terminal 2: start the agent 
+python -m email_agent.cli
+```
+ 
+The port is set by `MCP_HTTP_PORT` (default 8000); the server binds it and the agent builds its URL from the same value, so they stay in sync. stdio is the default and the primary path; HTTP is useful when running the server and agent as separate services.
+ 
 ---
 
 ## Configuration
