@@ -69,6 +69,17 @@ class FakeProvider:
         )
         return SendResult(message_id="reply1", thread_id="t1")
 
+    async def get_thread(self, thread_id: str):
+        from email_mcp.models import EmailThread
+        msgs = [m for m in self._messages.values() if m.thread_id == thread_id]
+        if not msgs:
+            raise NotFoundError(f"Thread {thread_id} not found.")
+        return EmailThread(
+            thread_id=thread_id,
+            messages=msgs,
+            message_count=len(msgs),
+        )
+
     @staticmethod
     def _summary(d: EmailDetail) -> EmailSummary:
         return EmailSummary(

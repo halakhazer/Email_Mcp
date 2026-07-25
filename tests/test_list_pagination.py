@@ -47,3 +47,16 @@ async def test_read_missing_raises(fake_provider):
 
     with pytest.raises(NotFoundError):
         await fake_provider.read_email("does_not_exist")
+
+async def test_get_thread_returns_all_messages(fake_provider):
+    thread = await fake_provider.get_thread("t1")
+    assert thread.thread_id == "t1"
+    assert thread.message_count == len(thread.messages)
+    assert thread.message_count >= 1
+
+
+async def test_get_thread_missing_raises(fake_provider):
+    import pytest
+    from email_mcp.errors import NotFoundError
+    with pytest.raises(NotFoundError):
+        await fake_provider.get_thread("nonexistent")
