@@ -27,7 +27,7 @@ from email_mcp.auth.google_oauth import TokenStore
 from email_mcp.config import settings
 from email_mcp.errors import ProviderError
 from email_mcp.logging_setup import configure_logging
-from email_mcp.models import EmailDetail, EmailPage, SendResult
+from email_mcp.models import EmailDetail, EmailThread, EmailPage, SendResult
 from email_mcp.providers.gmail.client import GmailHttpClient
 from email_mcp.providers.gmail.provider import GmailProvider
 from email_mcp.tool_logging import log_tool
@@ -217,6 +217,23 @@ async def reply_to_email(
     except ProviderError as exc:
         raise ToolError(exc.user_message) from exc
 
+@mcp.tool
+@log_tool
+async def get_thread(thread_id: str) -> EmailThread:
+    """Fetch every message in an email thread, oldest first.
+ 
+    Use this to summarize or review a whole conversation. Get a thread_id
+    from any message returned by list_emails, search_emails, or read_email,
+    then call this to retrieve the full back-and-forth.
+ 
+    Args:
+        thread_id: The id of the thread to fetch.
+    """
+    try:
+        return await _provider().get_thread(thread_id)
+    except ProviderError as exc:
+        raise ToolError(exc.user_message) from exc
+ 
 
 # -- helpers --
 

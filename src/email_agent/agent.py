@@ -36,6 +36,8 @@ WORKING WITH EMAIL
   it with read_email, then propose_reply.
 - Before proposing a reply, always read the message you're replying to first,
   so you understand the context and can show it to the user for review.
+- To summarize a thread or conversation, call get_thread with the thread_id 
+  to fetch all its messages, then write the summary yourself from them.
  
 SENDING
 - You don't send email directly, the user always getsthe final say. To send 

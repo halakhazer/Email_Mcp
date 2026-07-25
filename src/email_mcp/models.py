@@ -58,7 +58,16 @@ class EmailDetail(EmailSummary):
         "not downloaded.",
     )
 
-
+class EmailThread(BaseModel):
+    """All messages in a single thread, oldest first."""
+ 
+    thread_id: str = Field(description="The thread's id.")
+    messages: list[EmailDetail] = Field(
+        default_factory=list,
+        description="Every message in the thread, oldest first.",
+    )
+    message_count: int = Field(description="Number of messages in the thread.")
+    
 class EmailPage(BaseModel):
     """One page of results from list_emails / search_emails."""
 

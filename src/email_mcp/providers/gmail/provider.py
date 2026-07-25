@@ -12,7 +12,7 @@ import asyncio
 from datetime import date, datetime
 
 from email_mcp.errors import NotFoundError, ValidationError
-from email_mcp.models import Attachment, EmailDetail, EmailPage, EmailSummary, SendResult 
+from email_mcp.models import Attachment, EmailDetail, EmailThread, EmailPage, EmailSummary, SendResult 
 from email_mcp.providers.gmail.client import GmailHttpClient
 from email_mcp.providers.gmail import parsing, compose
 
@@ -231,6 +231,42 @@ class GmailProvider:
         return SendResult(
             message_id=sent["id"],
             thread_id=sent.get("threadId", thread_id),
+        )
+
+
+    async def get_thread(self, thread_id: str) -> "EmailThread":
+        """Fetch all messages in a thread, oldest first."""
+        if not thread_id:
+            raise ValidationError("thread_id is required.")
+ 
+        data = await self._http.get(
+            f"/threads/{thread_id}", params={"format": "full"}
+        )
+        if not data:
+            raise NotFoundError(f"Thread {thread_id} not found.")
+ 
+        messages: list[EmailDetail] = []
+        for msg in data.get("messages", []):
+            payload = msg.get("payload", {})
+            headers = parsing.extract_headers(payload)
+            messages.append(
+                EmailDetail(
+                    id=msg["id"],
+                    thread_id=msg["threadId"],
+                    **{"from": headers.get("from", "")},
+                    to=parsing.parse_addresses(headers.get("to", "")),
+                    cc=parsing.parse_addresses(headers.get("cc", "")),
+                    subject=headers.get("subject", ""),
+                    date=self._parse_date(msg, headers),
+                    snippet=msg.get("snippet", ""),
+                    unread=parsing.is_unread(msg),
+                    body_text=parsing.extract_body(payload),
+                )
+            )
+        return EmailThread(
+            thread_id=thread_id,
+            messages=messages,
+            message_count=len(messages),
         )
 
     async def _self_address(self) -> str | None:
