@@ -2,7 +2,7 @@
 
 A conversational email assistant built as two components:
 
-1. An **MCP server** (FastMCP) that exposes Gmail as tools — list, read, search, send, reply.
+1. An **MCP server** (FastMCP) that exposes Gmail as tools — list, read, search, send, reply, and summarize thread.
 2. An **AI agent** (LangChain) that connects to the server as a real MCP client over stdio, decides when to call tools, and requires human approval before sending anything.
 
 ---
@@ -52,10 +52,11 @@ You: Reply to the latest one from Sarah and say I'll send the numbers Thursday.
 │   CLI chat   │   (JSON-RPC/MCP)  │  MCP Server  │  OAuth2      │   Gmail   │
 │    loop      │◄─────────────────►│  (FastMCP)   │  Bearer      │    API    │
 │              │                   │              │◄────────────►│           │
-│  LangChain   │                   │  5 tools:    │              │           │
+│  LangChain   │                   │  6 tools:    │              │           │
 │  agent +     │                   │  list/read/  │              └───────────┘
 │  memory      │                   │  search/     │
-└──────┬───────┘                   │  send/reply  │
+└──────┬───────┘                   │  send/reply/ |
+       │                           |  summarize   |
        │                           └──────────────┘
        │ withholds send tools
        ▼
