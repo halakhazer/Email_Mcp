@@ -1,6 +1,161 @@
-# MCP Email Server + Agent
+# Email MCP Server + AI Agent
+
+A conversational email assistant built as two components:
+
+1. An **MCP server** (FastMCP) that exposes Gmail as tools — list, read, search, send, reply.
+2. An **AI agent** (LangChain) that connects to the server as a real MCP client over stdio, decides when to call tools, and requires human approval before sending anything.
+
+---
+
+## Quickstart 
+
+```bash
+# 1. Clone and enter
+git clone <repo-url> && cd mena-mcp-email
+
+# 2. Create a virtual environment (Python 3.11+)
+python -m venv .venv
+source .venv/bin/activate            # Windows: .\.venv\Scripts\Activate.ps1
+
+# 3. Install (pinned versions)
+pip install -r requirements.lock.txt
+pip install -e .                     
+
+# 4. Set up Google credentials, see "Authentication" below.
+#    Option A: place the provided credentials.json + token.json at the repo root.
+#    Option B: place your own credentials.json, then run
+#              python scripts/oauth_bootstrap.py   (this creates token.json)
+
+# 5. Configure the LLM key
+cp .env.example .env                 # then edit .env, add your API key
+
+# 6. Verify the environment
+python scripts/doctor.py             # all checks should pass
+
+# 7. Run
+python -m email_agent.cli
+```
+
+Then try:
+
+```
+You: Do I have any unread emails from the last 2 days?
+You: Reply to the latest one from Sarah and say I'll send the numbers Thursday.
+```
+
+---
+
 ## Architecture
-## Setup
+
+```
+┌──────────────┐   stdio           ┌──────────────┐   HTTPS      ┌───────────┐
+│   CLI chat   │   (JSON-RPC/MCP)  │  MCP Server  │  OAuth2      │   Gmail   │
+│    loop      │◄─────────────────►│  (FastMCP)   │  Bearer      │    API    │
+│              │                   │              │◄────────────►│           │
+│  LangChain   │                   │  5 tools:    │              │           │
+│  agent +     │                   │  list/read/  │              └───────────┘
+│  memory      │                   │  search/     │
+└──────┬───────┘                   │  send/reply  │
+       │                           └──────────────┘
+       │ withholds send tools
+       ▼
+┌──────────────┐
+│ ApprovalGate │   send_email / reply_to_email are removed from the agent's
+│              │   toolset. The agent can only STAGE drafts; the human
+│              │   approves, then the CLI invokes the real tool directly.
+└──────────────┘
+```
+
+The agent speaks MCP over stdio, the server is launched as a subprocess (`python -m email_mcp.mcp_server`) by the MCP client.
+
+---
+
+## Authentication
+
+The Gmail API needs an OAuth 2.0 client. To set it up.
+
+1. In the [Google Cloud Console](https://console.cloud.google.com), create a project and enable the **Gmail API**.
+2. Under **Google Auth Platform → Data Access**, add scopes `gmail.readonly` and `gmail.send` (paste them into "manually add scopes").
+3. Under **Audience**, add your email as a **Test user**.
+4. Under **Clients**, create an **OAuth client ID** of type **Desktop app**; download it as `credentials.json` at the repo root.
+5. Run `python scripts/oauth_bootstrap.py`, a browser opens; sign in and approve.
+6. Run `python scripts/doctor.py`.
+
+This project's consent screen is in **Testing** status, so only pre-approved test users can authorize. Restricted Gmail scopes can't be published without a lengthy Google verification, so Testing mode is the intended path for this project.
+
+---
+
+## Configuration
+
+`.env` (copied from `.env.example`):
+
+| Variable | Purpose |
+|---|---|
+| `GOOGLE_CREDENTIALS_FILE` | Path to `credentials.json` (default `./credentials.json`) |
+| `GOOGLE_TOKEN_FILE` | Path to `token.json` (default `./token.json`) |
+| `LLM_PROVIDER` | `anthropic` or `openai` |
+| `LLM_MODEL` | Model id, e.g. `claude-sonnet-5` |
+| `ANTHROPIC_API_KEY` / `OPENAI_API_KEY` | Key for the chosen provider |
+| `MCP_TRANSPORT` | `stdio` (default) or `http` |
+
+The model is swappable so you can run it with your own provider and key.
+
+---
+
 ## Provider & framework choices
-## Security notes
+
+- **Gmail** over Microsoft Graph: Desktop-app OAuth is simple to set up.
+- **Raw Gmail REST via `httpx`** rather than the official `google-api-python-client`: the official SDK is synchronous, which would force `asyncio.to_thread` wrapping throughout an async server. Auth still uses `google-auth` for token refresh.
+- **LangChain** (`create_agent`) for the agent, with `langchain-mcp-adapters` as the MCP client.
+- **stdio transport** by default; HTTP is available behind `MCP_TRANSPORT=http`.
+
+See `DECISIONS.md` for the non-obvious trade-offs.
+
+---
+
+## Running the tests
+
+```bash
+pip install -e ".[dev]"
+pytest -v
+```
+
+The suite mocks the provider (no live Gmail) and covers MIME parsing, reply threading headers, the error taxonomy, and the approval gate, including that the send tools are withheld from the agent and that an injected email body cannot trigger an unapproved send.
+
+---
+
+## Project layout
+
+```
+src/email_mcp/          MCP server
+  mcp_server.py         FastMCP instance + 5 tools
+  models.py             response schemas
+  errors.py             error taxonomy + HTTP mapping
+  config.py             settings
+  auth/                 OAuth token store (refresh + persist)
+  providers/
+    base.py             EmailProvider protocol
+    gmail/              Gmail client, MIME parsing, compose, provider
+src/email_agent/        MCP client + agent
+  mcp_client.py         persistent stdio session
+  approval.py           the human-in-the-loop gate
+  agent.py              create_agent + system prompt
+  cli.py                chat loop
+scripts/                oauth_bootstrap.py, doctor.py
+tests/                  mocked provider tests
+```
+
+---
+
 ## Known limitations
+
+- **Attachments:** metadata only is planned; download is out of scope. Bodies are extracted (plain and HTML→text); attachment content is not fetched.
+- **Single mailbox.** Multi-user auth is a non-goal; the server serves one authenticated mailbox.
+- **Body truncation.** Very long email bodies are truncated (~4000 chars) to keep the agent's context manageable.
+
+## With more time
+
+- Streamable HTTP transport exercised end-to-end (the switch is implemented behind `MCP_TRANSPORT` but stdio is the tested path).
+- Structured per-tool invocation logging (inputs, outcome, latency).
+- Attachment metadata in `read_email`.
+- A minimal web UI in place of the CLI.
