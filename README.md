@@ -11,7 +11,7 @@ A conversational email assistant built as two components:
 
 ```bash
 # 1. Clone and enter
-git clone <repo-url> && cd mena-mcp-email
+git clone <repo-url> && cd Email_Mcp
 
 # 2. Create a virtual environment (Python 3.11+)
 python -m venv .venv
@@ -22,9 +22,6 @@ pip install -r requirements.lock.txt
 pip install -e .                     
 
 # 4. Set up Google credentials, see "Authentication" below.
-#    Option A: place the provided credentials.json + token.json at the repo root.
-#    Option B: place your own credentials.json, then run
-#              python scripts/oauth_bootstrap.py   (this creates token.json)
 
 # 5. Configure the LLM key
 cp .env.example .env                 # then edit .env, add your API key

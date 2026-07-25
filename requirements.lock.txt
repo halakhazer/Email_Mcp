@@ -59,8 +59,6 @@ langsmith==0.10.10
 librt==0.13.0
 markdown-it-py==4.2.0
 mcp==1.28.1
-# Editable Git install with no remote (mcp-email==0.1.0)
--e c:\users\hala\documents\email-mcp-agent
 mdurl==0.1.2
 more-itertools==11.1.0
 mypy==2.3.0
