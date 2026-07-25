@@ -26,10 +26,13 @@ pip install -e .
 # 5. Configure the LLM key
 cp .env.example .env                 # then edit .env, add your API key
 
-# 6. Verify the environment
+# 6. Sign in to gmail
+python scripts/oauth_bootstrap.py
+
+# 7. Verify the environment
 python scripts/doctor.py             # all checks should pass
 
-# 7. Run
+# 8. Run
 python -m email_agent.cli
 ```
 
@@ -71,12 +74,10 @@ The agent speaks MCP over stdio, the server is launched as a subprocess (`python
 
 The Gmail API needs an OAuth 2.0 client. To set it up.
 
-1. In the [Google Cloud Console](https://console.cloud.google.com), create a project and enable the **Gmail API**.
-2. Under **Google Auth Platform → Data Access**, add scopes `gmail.readonly` and `gmail.send` (paste them into "manually add scopes").
+1. In the [Google Cloud Console](https://console.cloud.google.com), create a project and enable the **Gmail API** from APIs and Services.
+2. Under **APIs and Services → OAuth  consent screen → Data Access**, add scopes `https://www.googleapis.com/auth/gmail.readonly`, and `https://www.googleapis.com/auth/gmail.send` (paste them into "manually add scopes").
 3. Under **Audience**, add your email as a **Test user**.
 4. Under **Clients**, create an **OAuth client ID** of type **Desktop app**; download it as `credentials.json` at the repo root.
-5. Run `python scripts/oauth_bootstrap.py`, a browser opens; sign in and approve.
-6. Run `python scripts/doctor.py`.
 
 This project's consent screen is in **Testing** status, so only pre-approved test users can authorize. Restricted Gmail scopes can't be published without a lengthy Google verification, so Testing mode is the intended path for this project.
 
