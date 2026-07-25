@@ -20,11 +20,10 @@ from google_auth_oauthlib.flow import InstalledAppFlow
 # Import the single source of truth for scopes so this can never drift
 # from what the server expects.
 from email_mcp.auth.google_oauth import SCOPES
-from email_mcp.config import Settings
+from email_mcp.config import settings
 
 
 def main() -> int:
-    settings = Settings()
     creds_file = settings.google_credentials_file
     token_file = settings.google_token_file
 
