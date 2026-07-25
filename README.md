@@ -17,6 +17,8 @@ git clone <repo-url> && cd Email_Mcp
 python -m venv .venv
 source .venv/bin/activate            # Windows: .\.venv\Scripts\Activate.ps1
 
+#if using windows PowerShell blocks venv activation, run Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass, then activate.
+
 # 3. Install (pinned versions)
 pip install -r requirements.lock.txt
 pip install -e .                     
