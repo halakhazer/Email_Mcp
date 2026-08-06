@@ -18,8 +18,13 @@ from typing import Literal
 
 from langchain_core.tools import BaseTool, tool
 
+# Maps a PendingAction.kind to the real MCP tool name that performs it.
+# Single source of truth: the CLI looks up the real tool through this map
+# rather than keeping its own copy that could drift out of sync.
+REAL_TOOL_FOR = {"send": "send_email", "reply": "reply_to_email"}
+
 # The server-side tool names that actually send. Withheld from the agent.
-SEND_TOOL_NAMES = {"send_email", "reply_to_email"}
+SEND_TOOL_NAMES = set(REAL_TOOL_FOR.values())
 
 
 @dataclass
@@ -38,7 +43,14 @@ class ApprovalGate:
         self._pending: PendingAction | None = None
 
     def stage(self, action: PendingAction) -> str:
+        replaced = self._pending is not None
         self._pending = action
+        if replaced:
+            return (
+                "Draft prepared and staged for your review, replacing the "
+                "previous unsent draft (which was discarded). "
+                "It has NOT been sent yet."
+            )
         return (
             "Draft prepared and staged for your review. "
             "It has NOT been sent yet."

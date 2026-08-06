@@ -82,15 +82,11 @@ class GmailHttpClient:
             ProviderError (or a subclass) on any failure.
         """
         url = f"{BASE_URL}{path}"
-        attempted_refresh = False
         last_exc: Exception | None = None
 
         for attempt in range(MAX_RETRIES):
-            headers = await self._auth_header()
             try:
-                resp = await self._client.request(
-                    method, url, params=params, json=json, headers=headers
-                )
+                resp = await self._send_with_refresh(method, url, params, json)
             except (httpx.TimeoutException, httpx.ConnectError) as exc:
                 # Network-level failure: retry with backoff, then give up.
                 last_exc = exc
@@ -104,15 +100,6 @@ class GmailHttpClient:
                 if not resp.content:
                     return {}
                 return resp.json()
-
-            # 401: token may have expired between mint and use. Refresh once.
-            if resp.status_code == 401 and not attempted_refresh:
-                logger.info("401 received; forcing token refresh and retrying once.")
-                attempted_refresh = True
-                # access_token() will refresh because the token is now invalid;
-                # if refresh itself fails it raises AuthError, which propagates.
-                await self._tokens.access_token()
-                continue
 
             # 429 / 5xx: transient, back off and retry.
             if resp.status_code == 429 or 500 <= resp.status_code < 600:
@@ -135,6 +122,32 @@ class GmailHttpClient:
         if isinstance(last_exc, (RateLimitError, UpstreamError)):
             raise last_exc
         raise UpstreamError("Gmail request failed after several attempts.")
+
+    async def _send_with_refresh(
+        self, method: str, url: str, params: dict | None, json: dict | None
+    ) -> httpx.Response:
+        """Send one request, transparently refreshing the token once on a 401.
+
+        This lives outside the backoff loop's MAX_RETRIES budget: an expired
+        token is an expected, cheap-to-fix case, not a transient failure, so
+        it shouldn't cost one of the request's 429/5xx retry attempts.
+        """
+        headers = await self._auth_header()
+        resp = await self._client.request(
+            method, url, params=params, json=json, headers=headers
+        )
+        if resp.status_code != 401:
+            return resp
+
+        # Token may have expired between mint and use. Refresh once and
+        # retry; if the refresh itself fails it raises AuthError, which
+        # propagates straight out (not retried).
+        logger.info("401 received; forcing token refresh and retrying once.")
+        await self._tokens.access_token()
+        headers = await self._auth_header()
+        return await self._client.request(
+            method, url, params=params, json=json, headers=headers
+        )
 
     def _error_from_response(self, resp: httpx.Response):
         """Parse a failed response body and map it to a ProviderError."""

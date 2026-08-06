@@ -9,14 +9,18 @@ filters, and assembling EmailSummary/EmailDetail from parsed payloads.
 from __future__ import annotations
 
 import asyncio
-from datetime import date, datetime
+import logging
+from datetime import date, datetime, timezone
+from email.utils import parsedate_to_datetime
 
 from email_mcp.errors import NotFoundError, ValidationError
 from email_mcp.models import Attachment, EmailDetail, EmailThread, EmailPage, EmailSummary, SendResult 
 from email_mcp.providers.gmail.client import GmailHttpClient
 from email_mcp.providers.gmail import parsing, compose
 
-# Cap page size 
+logger = logging.getLogger(__name__)
+
+# Cap page size
 MAX_PAGE_SIZE = 50
 # Bound concurrent per-message fetches when hydrating a list page.
 FETCH_CONCURRENCY = 5
@@ -93,12 +97,55 @@ class GmailProvider:
             async with sem:
                 return await self._fetch_summary(msg_id)
 
-        summaries = await asyncio.gather(*(hydrate(mid) for mid in ids))
+        results = await asyncio.gather(*(hydrate(mid) for mid in ids), return_exceptions=True)
+
+        # A single message failing to hydrate (e.g. deleted between the list
+        # call and the fetch) shouldn't fail the whole page: log it and keep
+        # whichever summaries did succeed.
+        summaries: list[EmailSummary] = []
+        for msg_id, result in zip(ids, results):
+            if isinstance(result, BaseException):
+                logger.warning("Failed to hydrate message %s: %s", msg_id, result)
+                continue
+            summaries.append(result)
 
         return EmailPage(
-            messages=list(summaries),
+            messages=summaries,
             next_page_token=listing.get("nextPageToken"),
             estimated_total=listing.get("resultSizeEstimate"),
+        )
+
+    def _summary_fields(self, data: dict, headers: dict[str, str]) -> dict:
+        """Field values shared by EmailSummary and EmailDetail.
+
+        Centralizing this avoids the three construction sites (summary
+        hydration, read_email, get_thread) drifting out of sync as fields
+        are added.
+        """
+        return {
+            "id": data["id"],
+            "thread_id": data["threadId"],
+            "from": headers.get("from", ""),
+            "to": parsing.parse_addresses(headers.get("to", "")),
+            "subject": headers.get("subject", ""),
+            "date": self._parse_date(data, headers),
+            "snippet": data.get("snippet", ""),
+            "unread": parsing.is_unread(data),
+        }
+
+    def _build_summary(self, data: dict, headers: dict[str, str]) -> EmailSummary:
+        return EmailSummary(**self._summary_fields(data, headers))
+
+    def _build_detail(
+        self, data: dict, headers: dict[str, str], payload: dict
+    ) -> EmailDetail:
+        return EmailDetail(
+            **self._summary_fields(data, headers),
+            cc=parsing.parse_addresses(headers.get("cc", "")),
+            body_text=parsing.extract_body(payload),
+            attachments=[
+                Attachment(**a) for a in parsing.extract_attachments(payload)
+            ],
         )
 
     async def _fetch_summary(self, msg_id: str) -> EmailSummary:
@@ -110,18 +157,8 @@ class GmailProvider:
                 "metadataHeaders": ["From", "To", "Subject", "Date"],
             },
         )
-        payload = data.get("payload", {})
-        headers = parsing.extract_headers(payload)
-        return EmailSummary(
-            id=data["id"],
-            thread_id=data["threadId"],
-            **{"from": headers.get("from", "")},
-            to=parsing.parse_addresses(headers.get("to", "")),
-            subject=headers.get("subject", ""),
-            date=self._parse_date(data, headers),
-            snippet=data.get("snippet", ""),
-            unread=parsing.is_unread(data),
-        )
+        headers = parsing.extract_headers(data.get("payload", {}))
+        return self._build_summary(data, headers)
 
     async def read_email(self, message_id: str) -> EmailDetail:
         if not message_id:
@@ -135,39 +172,26 @@ class GmailProvider:
 
         payload = data.get("payload", {})
         headers = parsing.extract_headers(payload)
-        attachments = [
-            Attachment(**a) for a in parsing.extract_attachments(payload)
-        ]
-        return EmailDetail(
-            id=data["id"],
-            thread_id=data["threadId"],
-            **{"from": headers.get("from", "")},
-            to=parsing.parse_addresses(headers.get("to", "")),
-            cc=parsing.parse_addresses(headers.get("cc", "")),
-            subject=headers.get("subject", ""),
-            date=self._parse_date(data, headers),
-            snippet=data.get("snippet", ""),
-            unread=parsing.is_unread(data),
-            body_text=parsing.extract_body(payload),
-            attachments=attachments,
-        )
+        return self._build_detail(data, headers, payload)
 
     @staticmethod
     def _parse_date(message: dict, headers: dict[str, str]) -> datetime:
-        """Prefer Gmail's internalDate (epoch ms); fall back to the Date header."""
+        """Prefer Gmail's internalDate (epoch ms); fall back to the Date header.
+
+        Always returns a UTC-aware datetime, so results are consistent
+        regardless of the server process's local timezone.
+        """
         internal = message.get("internalDate")
         if internal:
-            return datetime.fromtimestamp(int(internal) / 1000)
+            return datetime.fromtimestamp(int(internal) / 1000, tz=timezone.utc)
         # Fallback: RFC 2822 Date header.
-        from email.utils import parsedate_to_datetime
-
         raw = headers.get("date")
         if raw:
             try:
                 return parsedate_to_datetime(raw)
             except (TypeError, ValueError):
                 pass
-        return datetime.fromtimestamp(0)
+        return datetime.fromtimestamp(0, tz=timezone.utc)
 
     async def send_email(
         self,
@@ -249,20 +273,7 @@ class GmailProvider:
         for msg in data.get("messages", []):
             payload = msg.get("payload", {})
             headers = parsing.extract_headers(payload)
-            messages.append(
-                EmailDetail(
-                    id=msg["id"],
-                    thread_id=msg["threadId"],
-                    **{"from": headers.get("from", "")},
-                    to=parsing.parse_addresses(headers.get("to", "")),
-                    cc=parsing.parse_addresses(headers.get("cc", "")),
-                    subject=headers.get("subject", ""),
-                    date=self._parse_date(msg, headers),
-                    snippet=msg.get("snippet", ""),
-                    unread=parsing.is_unread(msg),
-                    body_text=parsing.extract_body(payload),
-                )
-            )
+            messages.append(self._build_detail(msg, headers, payload))
         return EmailThread(
             thread_id=thread_id,
             messages=messages,

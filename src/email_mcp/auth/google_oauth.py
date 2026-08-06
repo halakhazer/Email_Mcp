@@ -14,6 +14,7 @@ time the server imports this module, token.json is expected to exist.
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import threading
 from pathlib import Path
@@ -48,6 +49,7 @@ class TokenStore:
         self._credentials_file = Path(credentials_file)
         self._token_file = Path(token_file)
         self._lock = threading.Lock()
+        self._cached_creds: Credentials | None = None
 
     def load(self) -> Credentials:
         """Read token.json into a Credentials object.
@@ -74,21 +76,26 @@ class TokenStore:
     def get_valid_credentials(self) -> Credentials:
         """Return credentials guaranteed valid, refreshing if needed.
 
+        Cached in memory after the first load or refresh, so most calls
+        (the common case: still-valid token) never touch disk.
+
         Raises:
             AuthNotBootstrapped: if no token exists.
             AuthError: if the token is expired and cannot be refreshed
                 (e.g. the refresh token was revoked or itself expired).
         """
-        creds = self.load()
+        creds = self._cached_creds or self.load()
 
         if creds.valid:
+            self._cached_creds = creds
             return creds
 
         with self._lock:
-            # Re-load inside the lock: another thread may have refreshed
-            # while we were waiting for it.
-            creds = self.load()
+            # Another thread may have refreshed while we waited for the
+            # lock; re-check the in-memory copy before touching disk again.
+            creds = self._cached_creds or creds
             if creds.valid:
+                self._cached_creds = creds
                 return creds
 
             if creds.expired and creds.refresh_token:
@@ -102,6 +109,7 @@ class TokenStore:
                         f"({exc})"
                     ) from exc
                 self._persist(creds)
+                self._cached_creds = creds
                 logger.info("Token refreshed and persisted.")
                 return creds
 
@@ -123,4 +131,5 @@ class TokenStore:
 
     async def access_token(self) -> str:
         """Return a currently-valid bearer token string for the Gmail API."""
-        return self.get_valid_credentials().token
+        creds = await asyncio.to_thread(self.get_valid_credentials)
+        return creds.token

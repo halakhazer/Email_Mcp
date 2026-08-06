@@ -18,6 +18,7 @@ import logging
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
+from datetime import date
 
 import httpx
 from fastmcp import FastMCP
@@ -25,7 +26,7 @@ from fastmcp.exceptions import ToolError
 
 from email_mcp.auth.google_oauth import TokenStore
 from email_mcp.config import settings
-from email_mcp.errors import ProviderError
+from email_mcp.errors import ProviderError, RateLimitError
 from email_mcp.logging_setup import configure_logging
 from email_mcp.models import EmailDetail, EmailThread, EmailPage, SendResult
 from email_mcp.providers.gmail.client import GmailHttpClient
@@ -113,7 +114,7 @@ async def list_emails(
             page_token=page_token,
         )
     except ProviderError as exc:
-        raise ToolError(exc.user_message) from exc
+        raise _tool_error(exc) from exc
 
 
 @mcp.tool
@@ -131,7 +132,7 @@ async def read_email(message_id: str) -> EmailDetail:
     try:
         return await _provider().read_email(message_id)
     except ProviderError as exc:
-        raise ToolError(exc.user_message) from exc
+        raise _tool_error(exc) from exc
 
 
 @mcp.tool
@@ -159,7 +160,7 @@ async def search_emails(
             query, max_results=max_results, page_token=page_token
         )
     except ProviderError as exc:
-        raise ToolError(exc.user_message) from exc
+        raise _tool_error(exc) from exc
 
 
 @mcp.tool
@@ -187,7 +188,7 @@ async def send_email(
     try:
         return await _provider().send_email(to=to, subject=subject, body=body, cc=cc)
     except ProviderError as exc:
-        raise ToolError(exc.user_message) from exc
+        raise _tool_error(exc) from exc
 
 
 @mcp.tool
@@ -215,7 +216,7 @@ async def reply_to_email(
             message_id=message_id, body=body, reply_all=reply_all
         )
     except ProviderError as exc:
-        raise ToolError(exc.user_message) from exc
+        raise _tool_error(exc) from exc
 
 @mcp.tool
 @log_tool
@@ -232,7 +233,7 @@ async def get_thread(thread_id: str) -> EmailThread:
     try:
         return await _provider().get_thread(thread_id)
     except ProviderError as exc:
-        raise ToolError(exc.user_message) from exc
+        raise _tool_error(exc) from exc
  
 
 # -- helpers --
@@ -241,12 +242,18 @@ def _parse_iso_date(value: str | None, field: str):
     """Parse a YYYY-MM-DD string to a date, or raise a clean ToolError."""
     if value is None:
         return None
-    from datetime import date
-
     try:
         return date.fromisoformat(value)
     except ValueError as exc:
         raise ToolError(f"Invalid {field} date {value!r}; use YYYY-MM-DD.") from exc
+
+
+def _tool_error(exc: ProviderError) -> ToolError:
+    """Translate a ProviderError into a ToolError, surfacing retry timing when known."""
+    message = exc.user_message
+    if isinstance(exc, RateLimitError) and exc.retry_after:
+        message = f"{message} Try again in {exc.retry_after:.0f}s."
+    return ToolError(message)
 
 
 def main() -> None:

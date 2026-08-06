@@ -16,12 +16,11 @@ import uuid
 from email_agent.agent import build_agent
 from email_agent.approval import (
     ApprovalGate,
+    REAL_TOOL_FOR,
     make_proposal_tools,
     split_tools,
 )
 from email_agent.mcp_client import open_session
-
-_REAL_TOOL_FOR = {"send": "send_email", "reply": "reply_to_email"}
 
 
 async def _handle_pending(gate: ApprovalGate, send_tools: dict) -> None:
@@ -41,7 +40,7 @@ async def _handle_pending(gate: ApprovalGate, send_tools: dict) -> None:
         print("Discarded. Nothing was sent.\n")
         return
 
-    tool_name = _REAL_TOOL_FOR[pending.kind]
+    tool_name = REAL_TOOL_FOR[pending.kind]
     real_tool = send_tools.get(tool_name)
     if real_tool is None:
         print(f"(error) send tool {tool_name!r} unavailable; nothing sent.\n")
