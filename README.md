@@ -177,13 +177,3 @@ tests/                  mocked provider tests
 ```
 
 ---
-
-## Known limitations
-
-- **Attachments:** metadata only is planned; download is out of scope. Bodies are extracted (plain and HTML→text); attachment content is not fetched.
-- **Single mailbox.** Multi-user auth is a non-goal; the server serves one authenticated mailbox.
-- **Body truncation.** Very long email bodies are truncated (~4000 chars) to keep the agent's context manageable.
-
-## With more time
-- Attachment content download is out of scope, but metadata is included.
-- A minimal web UI in place of the CLI.
