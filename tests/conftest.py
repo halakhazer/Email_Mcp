@@ -12,7 +12,7 @@ from datetime import datetime
 import pytest
 
 from email_mcp.errors import NotFoundError, ValidationError
-from email_mcp.models import EmailDetail, EmailPage, EmailSummary, SendResult
+from email_mcp.models import EmailDetail, EmailPage, EmailSummary, SendResult, EmailThread
 from email_mcp.providers.base import EmailProvider
 
 
@@ -70,7 +70,6 @@ class FakeProvider:
         return SendResult(message_id="reply1", thread_id="t1")
 
     async def get_thread(self, thread_id: str):
-        from email_mcp.models import EmailThread
         msgs = [m for m in self._messages.values() if m.thread_id == thread_id]
         if not msgs:
             raise NotFoundError(f"Thread {thread_id} not found.")

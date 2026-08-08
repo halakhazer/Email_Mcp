@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import base64
+
 from email_mcp.providers.gmail import parsing
 from fixtures.gmail_payloads import (
     HTML_ONLY_MESSAGE,
@@ -51,8 +53,6 @@ def test_is_unread_reads_labels():
 
 
 def test_decode_b64url_handles_missing_padding():
-    import base64
-
     raw = base64.urlsafe_b64encode(b"hello world").decode().rstrip("=")
     assert parsing.decode_b64url(raw) == "hello world"
 

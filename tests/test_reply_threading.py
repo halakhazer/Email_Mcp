@@ -5,6 +5,9 @@ from __future__ import annotations
 import base64
 from email import message_from_bytes
 
+import pytest
+
+from email_mcp.errors import ValidationError
 from email_mcp.providers.gmail import compose
 
 
@@ -58,10 +61,6 @@ def test_reply_goes_to_original_sender():
 
 
 def test_new_message_validates_recipients():
-    import pytest
-
-    from email_mcp.errors import ValidationError
-
     with pytest.raises(ValidationError):
         compose.build_new_message(to=["not-an-email"], subject="x", body="y")
 

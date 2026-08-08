@@ -6,6 +6,7 @@ import httpx
 import pytest
 import respx
 
+import email_mcp.providers.gmail.client as client_mod
 from email_mcp.errors import RateLimitError
 from email_mcp.providers.gmail.client import GmailHttpClient
 
@@ -24,7 +25,6 @@ PROFILE_URL = "https://gmail.googleapis.com/gmail/v1/users/me/profile"
 async def test_429_then_success_retries(monkeypatch):
     """A 429 followed by a 200 should succeed after one retry."""
 
-    import email_mcp.providers.gmail.client as client_mod
     async def _no_sleep(*a, **k):
         return None
     monkeypatch.setattr(client_mod.asyncio, "sleep", _no_sleep)
@@ -46,7 +46,6 @@ async def test_429_then_success_retries(monkeypatch):
 @respx.mock
 async def test_429_exhausts_retries_raises(monkeypatch):
     """Persistent 429s eventually raise RateLimitError, not hang forever."""
-    import email_mcp.providers.gmail.client as client_mod
     async def _no_sleep(*a, **k):
         return None
     monkeypatch.setattr(client_mod.asyncio, "sleep", _no_sleep)
@@ -64,7 +63,6 @@ async def test_429_exhausts_retries_raises(monkeypatch):
 @respx.mock
 async def test_500_retries_then_succeeds(monkeypatch):
     """A transient 5xx is retried like a 429."""
-    import email_mcp.providers.gmail.client as client_mod
     async def _no_sleep(*a, **k):
         return None
     monkeypatch.setattr(client_mod.asyncio, "sleep", _no_sleep)

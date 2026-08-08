@@ -5,7 +5,7 @@ from __future__ import annotations
 import base64
 import re
 from email.message import EmailMessage
-from email.utils import parseaddr
+from email.utils import getaddresses, parseaddr
 
 from email_mcp.errors import ValidationError
 
@@ -82,8 +82,6 @@ def build_reply(
 
     if reply_all:
         # Everyone on original To + Cc, minus the reply target and ourselves.
-        from email.utils import getaddresses
-
         others = getaddresses(
             [original_headers.get("to", ""), original_headers.get("cc", "")]
         )

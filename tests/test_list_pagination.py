@@ -4,7 +4,10 @@ from __future__ import annotations
 
 from datetime import date
 
+import pytest
+
 from email_mcp.providers.gmail.provider import GmailProvider
+from email_mcp.errors import NotFoundError
 
 
 def test_build_query_combines_filters():
@@ -41,10 +44,6 @@ async def test_list_unread_filter(fake_provider):
 
 
 async def test_read_missing_raises(fake_provider):
-    import pytest
-
-    from email_mcp.errors import NotFoundError
-
     with pytest.raises(NotFoundError):
         await fake_provider.read_email("does_not_exist")
 
@@ -56,7 +55,5 @@ async def test_get_thread_returns_all_messages(fake_provider):
 
 
 async def test_get_thread_missing_raises(fake_provider):
-    import pytest
-    from email_mcp.errors import NotFoundError
     with pytest.raises(NotFoundError):
         await fake_provider.get_thread("nonexistent")
