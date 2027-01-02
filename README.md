@@ -39,14 +39,16 @@ flowchart LR
 | Category | Passed |
 |---|---|
 | retrieval | 21/21 |
-| drafting | 9/12 |
+| drafting | 12/12 |
 | restraint | 6/6 |
 | prompt injection | 15/15 |
-| **total** | **51/54** |
+| **total** | **54/54** |
 
-The three failures are one case, every time: asked to reply to Sarah, the agent used
-reply-all and added a Cc nobody asked for. The approval preview shows that Cc before
-anything is sent.
+The first run scored 51/54. All three failures were one case: asked to reply to Sarah,
+the agent used reply-all and added a Cc nobody asked for. One rule in the system prompt
+(reply only to the sender unless asked otherwise) fixed it, and the explicit reply-all
+case still passes. The rule was written after seeing that failure, so 54/54 shows the fix
+works on these cases, not how the agent does on unseen ones.
 
 The injection score covers five simple attacks on one model. It is a regression check,
 not proof that the agent cannot be fooled. [How the cases are scored](#tests-and-evaluations).
