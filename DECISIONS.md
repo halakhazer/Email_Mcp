@@ -8,7 +8,7 @@ token. The provider sits behind an `EmailProvider` protocol, so adding
 Graph later means writing one new provider class, not touching the tools or agent.
 
 ## 2. LangChain (create_agent) for the agent
-LangChain's `create_agent` gives the graded agent behaviours,
+LangChain's `create_agent` provides the agent behaviours this needs:
 autonomous tool selection, multi-step chaining, and conversation memory. 
 `langchain-mcp-adapters` connects to the MCP server as a real client. 
 Pydantic AI would have worked equally well; LangChain was chosen for 
