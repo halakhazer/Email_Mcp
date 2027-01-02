@@ -8,7 +8,7 @@ Model Context Protocol (MCP) server I built with FastMCP.
 Ask it to find, summarize or answer your mail. **It cannot send anything on its own:**
 it drafts, you approve.
 
-<img width="1348" height="946" alt="Recording 2027-01-02 164440" src="https://github.com/user-attachments/assets/a5ffbb7a-cff7-45f7-9fa8-6da3e8bb7fb9" />
+<img width="1348" height="946" alt="Recording 2027-01-02 164440" src="https://github.com/user-attachments/assets/a5ffbb7a-cff7-45f7-9fa8-6da3e8bb7fb9" alt="Demo: the agent drafts a reply and waits for approval"/>
 
 ## Why it's interesting
 
