@@ -137,7 +137,7 @@ approval gate: they check whether the model was talked into *drafting* what an e
 - The approval step lives in the agent's CLI. The MCP server itself exposes the send tools,
   so another MCP client connected to it must add its own approval.
 - Attachments are listed but not downloaded, and very long bodies are truncated.
-- Developed and tested on Windows.
+- Developed on Windows; CI runs the tests on Windows and Linux. macOS is untested.
 
 ## Using your own Gmail
 
