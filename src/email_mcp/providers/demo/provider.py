@@ -22,7 +22,7 @@ from email_mcp.models import (
     ReplyPreview,
     SendResult,
 )
-from email_mcp.providers.demo.mailbox import ME, SEEDS
+from email_mcp.providers.demo.mailbox import ME, SEEDS, Seed
 from email_mcp.providers.gmail import compose
 
 _SNIPPET_CHARS = 100
@@ -35,7 +35,7 @@ def _snippet(body: str) -> str:
 class DemoProvider:
     """A mailbox held in memory. Nothing leaves the process."""
 
-    def __init__(self, now: datetime | None = None) -> None:
+    def __init__(self, now: datetime | None = None, extra: tuple[Seed, ...] = ()) -> None:
         now = now or datetime.now(UTC)
         self.sent: list[EmailDetail] = []
         self._messages: dict[str, EmailDetail] = {
@@ -55,7 +55,7 @@ class DemoProvider:
                     for name, mime, size in s.attachments
                 ],
             )
-            for s in SEEDS
+            for s in (*SEEDS, *extra)
         }
 
     async def list_emails(

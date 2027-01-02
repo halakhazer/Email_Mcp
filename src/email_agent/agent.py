@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from langchain.agents import create_agent
 from langchain.chat_models import init_chat_model
+from langchain_core.language_models import BaseChatModel
 from langchain_core.tools import BaseTool
 from langgraph.checkpoint.memory import InMemorySaver
 
@@ -66,10 +67,10 @@ def build_model():
     )
 
 
-def build_agent(tools: list[BaseTool]):
+def build_agent(tools: list[BaseTool], model: BaseChatModel | None = None):
     """Create the agent over the given (safe) toolset with memory."""
     return create_agent(
-        model=build_model(),
+        model=model or build_model(),
         tools=tools,
         system_prompt=SYSTEM_PROMPT,
         checkpointer=InMemorySaver(),
