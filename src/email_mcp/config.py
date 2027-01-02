@@ -8,6 +8,7 @@ from typing import Literal
 from pydantic import computed_field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_file=".env",
@@ -39,7 +40,7 @@ class Settings(BaseSettings):
         return v.expanduser().resolve()
     
     @model_validator(mode="after")
-    def _check_llm_key(self) -> "Settings":
+    def _check_llm_key(self) -> Settings:
         if self.llm_provider == "anthropic" and not self.anthropic_api_key:
             raise ValueError("ANTHROPIC_API_KEY is required when LLM_PROVIDER=anthropic")
         if self.llm_provider == "openai" and not self.openai_api_key:

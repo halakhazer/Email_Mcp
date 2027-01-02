@@ -4,12 +4,13 @@ from __future__ import annotations
 
 import base64
 
-from email_mcp.providers.gmail import parsing
 from fixtures.gmail_payloads import (
     HTML_ONLY_MESSAGE,
     MULTIPART_MESSAGE,
     PLAIN_TEXT_MESSAGE,
 )
+
+from email_mcp.providers.gmail import parsing
 
 
 def test_plain_text_body():

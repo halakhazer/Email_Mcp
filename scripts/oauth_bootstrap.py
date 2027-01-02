@@ -13,7 +13,6 @@ The server never runs this. It only reads the token.json produced here.
 from __future__ import annotations
 
 import sys
-from pathlib import Path
 
 from google_auth_oauthlib.flow import InstalledAppFlow
 

@@ -6,8 +6,8 @@ from datetime import date
 
 import pytest
 
-from email_mcp.providers.gmail.provider import GmailProvider
 from email_mcp.errors import NotFoundError
+from email_mcp.providers.gmail.provider import GmailProvider
 
 
 def test_build_query_combines_filters():

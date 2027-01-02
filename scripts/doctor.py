@@ -71,7 +71,7 @@ def check_settings():
         from email_mcp.config import settings
         ok("Configuration loaded (.env)")
         return settings
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 - report any failure
         fail(f"Could not load settings: {exc}",
              "Copy .env.example to .env and fill it in.")
         return None
@@ -134,7 +134,7 @@ async def check_token_refresh(settings) -> bool:
         fail("Token could not be obtained.",
              "Re-run scripts/oauth_bootstrap.py.")
         return False
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 - report any failure
         fail(f"Token refresh failed: {exc}",
              "Re-run scripts/oauth_bootstrap.py.")
         return False
@@ -144,6 +144,7 @@ async def check_gmail(settings) -> bool:
     """Hit the Gmail profile endpoint to confirm end-to-end access."""
     try:
         import httpx
+
         from email_mcp.auth.google_oauth import TokenStore
         store = TokenStore(settings.google_credentials_file,
                            settings.google_token_file)
@@ -160,7 +161,7 @@ async def check_gmail(settings) -> bool:
         fail(f"Gmail API returned {resp.status_code}.",
              "Check scopes and that the mailbox authorized the app.")
         return False
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 - report any failure
         fail(f"Could not reach Gmail: {exc}",
              "Check your network and credentials.")
         return False
