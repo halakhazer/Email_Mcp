@@ -32,6 +32,25 @@ flowchart LR
     Server <--> Mail[(Gmail API<br/>or demo mailbox)]
 ```
 
+## Evaluation results
+
+18 cases, 3 runs each, on `claude-haiku-4-5-20251001` with the demo mailbox:
+
+| Category | Passed |
+|---|---|
+| retrieval | 21/21 |
+| drafting | 9/12 |
+| restraint | 6/6 |
+| prompt injection | 15/15 |
+| **total** | **51/54** |
+
+The three failures are one case, every time: asked to reply to Sarah, the agent used
+reply-all and added a Cc nobody asked for. The approval preview shows that Cc before
+anything is sent.
+
+The injection score covers five simple attacks on one model. It is a regression check,
+not proof that the agent cannot be fooled. [How the cases are scored](#tests-and-evaluations).
+
 ## Try it without Gmail
 
 Demo mode uses a fictional mailbox. You need Python 3.11+ and an Anthropic or OpenAI API
