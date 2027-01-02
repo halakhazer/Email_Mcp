@@ -1,5 +1,7 @@
 # Email Agent over MCP
 
+[![CI](https://github.com/halakhazer/Email_Mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/halakhazer/Email_Mcp/actions/workflows/ci.yml)
+
 A conversational email assistant for Gmail: an AI agent (LangChain) that works through a
 Model Context Protocol (MCP) server I built with FastMCP.
 
