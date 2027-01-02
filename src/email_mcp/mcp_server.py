@@ -1,4 +1,4 @@
-"""FastMCP server exposing the mailbox as five tools.
+"""FastMCP server exposing the mailbox as tools.
 
 Design:
   * A lifespan context manager builds the shared resources ONCE at startup
@@ -28,7 +28,7 @@ from email_mcp.auth.google_oauth import TokenStore
 from email_mcp.config import settings
 from email_mcp.errors import ProviderError, RateLimitError
 from email_mcp.logging_setup import configure_logging
-from email_mcp.models import EmailDetail, EmailThread, EmailPage, SendResult
+from email_mcp.models import EmailDetail, EmailPage, EmailThread, ReplyPreview, SendResult
 from email_mcp.providers.gmail.client import GmailHttpClient
 from email_mcp.providers.gmail.provider import GmailProvider
 from email_mcp.tool_logging import log_tool
@@ -187,6 +187,23 @@ async def send_email(
     """
     try:
         return await _provider().send_email(to=to, subject=subject, body=body, cc=cc)
+    except ProviderError as exc:
+        raise _tool_error(exc) from exc
+
+
+@mcp.tool
+@log_tool
+async def preview_reply(message_id: str, reply_all: bool = False) -> ReplyPreview:
+    """Show who a reply would go to and its subject. Sends nothing.
+
+    Args:
+        message_id: The id of the message being replied to.
+        reply_all: If true, include the other recipients of the original.
+    """
+    try:
+        return await _provider().preview_reply(
+            message_id=message_id, reply_all=reply_all
+        )
     except ProviderError as exc:
         raise _tool_error(exc) from exc
 

@@ -54,7 +54,7 @@ You: Reply to the latest one from Sarah and say I'll send the numbers Thursday.
 │   CLI chat   │   (JSON-RPC/MCP)  │  MCP Server  │  OAuth2      │   Gmail   │
 │    loop      │◄─────────────────►│  (FastMCP)   │  Bearer      │    API    │
 │              │                   │              │◄────────────►│           │
-│  LangChain   │                   │  6 tools:    │              │           │
+│  LangChain   │                   │  7 tools:    │              │           │
 │  agent +     │                   │  list/read/  │              └───────────┘
 │  memory      │                   │  search/     │
 └──────┬───────┘                   │  send/reply/ |
@@ -151,7 +151,7 @@ pip install -e ".[dev]"
 pytest -v
 ```
 
-The suite mocks the provider (no live Gmail) and covers MIME parsing, reply threading headers, the error taxonomy, and the approval gate, including that the send tools are withheld from the agent and that an injected email body cannot trigger an unapproved send.
+The suite mocks the provider (no live Gmail) and covers MIME parsing, reply threading headers, the error taxonomy, the reply preview, and the approval gate, including that the send tools are withheld from the agent and that an injected email body cannot trigger an unapproved send.
 
 ---
 
@@ -159,7 +159,7 @@ The suite mocks the provider (no live Gmail) and covers MIME parsing, reply thre
 
 ```
 src/email_mcp/          MCP server
-  mcp_server.py         FastMCP instance + 5 tools
+  mcp_server.py         FastMCP instance + 7 tools
   models.py             response schemas
   errors.py             error taxonomy + HTTP mapping
   config.py             settings

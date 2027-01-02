@@ -31,7 +31,7 @@ gate holds draft state in the app, not as Gmail drafts. `gmail.modify`
 smaller attack surface and a narrower consent prompt.
 
 ## 5. Send safety by withholding tools, not by prompting
-Instead the send/reply tools are removed from the agent's toolset entirely. 
+The send/reply tools are removed from the agent's toolset entirely. 
 The agent gets `propose_*` tools that only stage a draft; the CLI shows the 
 draft and invokes the real send tool directly, with the stored payload, only 
 after explicit human approval. The model has no path to send. Trade-off: a 
@@ -42,7 +42,12 @@ structural rather than persuasive.
 When the user approves a draft, the CLI sends the exact payload that was
 staged and previewed, never anything the model re-emits afterward. This
 closes a subtle hole where a second model turn could alter the recipient
-between preview and send. What the human saw is byte-for-byte what goes out.
+between preview and send.
+
+For replies, the payload holds only the message id, body and reply-all flag,
+so the preview asks the server (`preview_reply`) for the recipients and
+subject. It uses the same code as the real send, and the model supplies none
+of it. If the preview fails, nothing is sent.
 
 ## 7. Persistent MCP session
 `MultiServerMCPClient` is stateless by default: each tool call opens a fresh

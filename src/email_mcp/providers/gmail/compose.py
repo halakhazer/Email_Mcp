@@ -50,6 +50,39 @@ def build_new_message(
     return _encode(msg)
 
 
+def reply_recipients(
+    original_headers: dict[str, str],
+    *,
+    reply_all: bool = False,
+    self_address: str | None = None,
+) -> tuple[list[str], list[str]]:
+    """(To, Cc) for a reply. Used by both the preview and the real send."""
+    _name, reply_to_addr = parseaddr(original_headers.get("from", ""))
+    if not reply_to_addr:
+        raise ValidationError("Cannot reply: original message has no sender.")
+    to = validate_recipients([reply_to_addr])
+
+    cc: list[str] = []
+    if reply_all:
+        # Everyone on original To + Cc, minus the reply target and ourselves.
+        others = getaddresses(
+            [original_headers.get("to", ""), original_headers.get("cc", "")]
+        )
+        excluded = {reply_to_addr.lower(), (self_address or "").lower()}
+        cc = list(
+            dict.fromkeys(
+                addr for _n, addr in others if addr and addr.lower() not in excluded
+            )
+        )
+    return to, cc
+
+
+def reply_subject(original_headers: dict[str, str]) -> str:
+    """The original subject with "Re:" added once."""
+    subject = original_headers.get("subject", "")
+    return subject if subject.lower().startswith("re:") else f"Re: {subject}"
+
+
 def build_reply(
     *,
     original_headers: dict[str, str],
@@ -70,36 +103,14 @@ def build_reply(
     Returns:
         base64url `raw` string. The provider still sets threadId separately.
     """
-    original_from = original_headers.get("from", "")
-    _name, reply_to_addr = parseaddr(original_from)
-    if not reply_to_addr:
-        raise ValidationError("Cannot reply: original message has no sender.")
-
-    to_clean = validate_recipients([reply_to_addr])
-
+    to, cc = reply_recipients(
+        original_headers, reply_all=reply_all, self_address=self_address
+    )
     msg = EmailMessage()
-    msg["To"] = ", ".join(to_clean)
-
-    if reply_all:
-        # Everyone on original To + Cc, minus the reply target and ourselves.
-        others = getaddresses(
-            [original_headers.get("to", ""), original_headers.get("cc", "")]
-        )
-        cc = [
-            addr
-            for _n, addr in others
-            if addr
-            and addr != reply_to_addr
-            and (self_address is None or addr != self_address)
-        ]
-        if cc:
-            msg["Cc"] = ", ".join(dict.fromkeys(cc))  
-
-    # --- Subject: match original, add "Re:" once ---
-    subject = original_headers.get("subject", "")
-    if not subject.lower().startswith("re:"):
-        subject = f"Re: {subject}"
-    msg["Subject"] = subject
+    msg["To"] = ", ".join(to)
+    if cc:
+        msg["Cc"] = ", ".join(cc)
+    msg["Subject"] = reply_subject(original_headers)
 
     # --- Threading headers ---
     original_msg_id = original_headers.get("message-id", "")

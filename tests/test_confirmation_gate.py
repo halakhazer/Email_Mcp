@@ -7,7 +7,6 @@ be sent.
 
 from __future__ import annotations
 
-from email_mcp.models import EmailPage
 from langchain_core.tools import tool
 
 from email_agent.approval import (
@@ -16,6 +15,7 @@ from email_agent.approval import (
     make_proposal_tools,
     split_tools,
 )
+
 
 def _fake_mcp_tools():
     @tool
@@ -58,7 +58,7 @@ def test_send_tools_are_withheld_from_agent():
 
 def test_proposing_stages_but_does_not_send():
     gate = ApprovalGate()
-    propose_send, propose_reply = make_proposal_tools(gate)
+    propose_send, _ = make_proposal_tools(gate)
 
     result = propose_send.invoke(
         {"to": ["x@example.com"], "subject": "Hi", "body": "Hello"}
@@ -95,20 +95,11 @@ def test_take_clears_pending():
     assert gate.take() is None  
 
 
-def test_reply_preview_includes_original_context():
+def test_reply_payload_holds_only_what_will_be_sent():
     gate = ApprovalGate()
     _, propose_reply = make_proposal_tools(gate)
-    propose_reply.invoke(
-        {
-            "message_id": "m1",
-            "body": "Sure, Thursday works.",
-            "replying_to_sender": "Sarah <sarah@example.com>",
-            "replying_to_subject": "Q3 Budget",
-        }
-    )
+    propose_reply.invoke({"message_id": "m1", "body": "Sure, Thursday works."})
     pending = gate.take()
-    assert "Sarah" in pending.rendered
-    assert "Q3 Budget" in pending.rendered
     assert set(pending.payload.keys()) == {"message_id", "body", "reply_all"}
 
 
