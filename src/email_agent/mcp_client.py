@@ -7,9 +7,10 @@ subprocess and exposes its tools as LangChain tools.
 
 from __future__ import annotations
 
+import os
 import sys
-from contextlib import asynccontextmanager
 from collections.abc import AsyncGenerator
+from contextlib import asynccontextmanager
 
 from langchain_mcp_adapters.client import MultiServerMCPClient
 from langchain_mcp_adapters.tools import load_mcp_tools
@@ -38,6 +39,9 @@ def _server_config() -> dict:
             "transport": "stdio",
             "command": sys.executable,
             "args": ["-m", SERVER_MODULE],
+            # MCP passes only a few variables to subprocesses by default, which
+            # would drop settings given in the shell (and --demo).
+            "env": {**os.environ, "EMAIL_PROVIDER": settings.email_provider},
         }
     }
 

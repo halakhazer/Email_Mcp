@@ -8,12 +8,16 @@ from typing import Literal
 from pydantic import computed_field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",
         extra="ignore",
     )
+
+    # Mailbox: real Gmail, or a fictional in-memory one that needs no Google setup
+    email_provider: Literal["gmail", "demo"] = "gmail"
 
     # Google OAuth
     google_credentials_file: Path = Path("./credentials.json")
@@ -39,7 +43,7 @@ class Settings(BaseSettings):
         return v.expanduser().resolve()
     
     @model_validator(mode="after")
-    def _check_llm_key(self) -> "Settings":
+    def _check_llm_key(self) -> Settings:
         if self.llm_provider == "anthropic" and not self.anthropic_api_key:
             raise ValueError("ANTHROPIC_API_KEY is required when LLM_PROVIDER=anthropic")
         if self.llm_provider == "openai" and not self.openai_api_key:

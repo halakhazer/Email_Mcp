@@ -85,6 +85,16 @@ class EmailPage(BaseModel):
     )
 
 
+class ReplyPreview(BaseModel):
+    """What a reply would look like, derived from the original message."""
+
+    to: list[str] = Field(description="Addresses the reply would go to.")
+    cc: list[str] = Field(default_factory=list, description="Addresses that would be Cc'd.")
+    subject: str = Field(description="Subject line of the reply.")
+    original_from: str = Field(description="Sender of the message being replied to.")
+    original_snippet: str = Field(default="", description="Short preview of that message.")
+
+
 class SendResult(BaseModel):
     """Returned after a successful send or reply."""
 

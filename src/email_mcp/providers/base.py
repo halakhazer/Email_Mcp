@@ -3,7 +3,7 @@ The provider interface every email backend implements.
 
 This Protocol is the seam between the MCP tools and any specific provider.
 GmailProvider satisfies it structurally. Adding Microsoft Graph later means
-writing a GraphProvider with these same five methods; nothing above this
+writing a GraphProvider with these same methods; nothing above this
 layer changes.
 """
 
@@ -12,7 +12,13 @@ from __future__ import annotations
 from datetime import date
 from typing import Protocol, runtime_checkable
 
-from email_mcp.models import EmailDetail, EmailPage, SendResult
+from email_mcp.models import (
+    EmailDetail,
+    EmailPage,
+    EmailThread,
+    ReplyPreview,
+    SendResult,
+)
 
 
 @runtime_checkable
@@ -55,6 +61,16 @@ class EmailProvider(Protocol):
         cc: list[str] | None = None,
     ) -> SendResult:
         """Send a new message; return the sent id and thread id."""
+        ...
+
+    async def get_thread(self, thread_id: str) -> EmailThread:
+        """Fetch every message in a thread, oldest first."""
+        ...
+
+    async def preview_reply(
+        self, *, message_id: str, reply_all: bool = False
+    ) -> ReplyPreview:
+        """Recipients and subject a reply would use; sends nothing."""
         ...
 
     async def reply_to_email(

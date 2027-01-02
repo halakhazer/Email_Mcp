@@ -10,17 +10,37 @@ Wires together:
 
 from __future__ import annotations
 
+import argparse
 import asyncio
 import uuid
 
 from email_agent.agent import build_agent
 from email_agent.approval import (
-    ApprovalGate,
+    PREVIEW_REPLY_TOOL,
     REAL_TOOL_FOR,
+    ApprovalGate,
+    PendingAction,
     make_proposal_tools,
+    printable,
+    render_reply,
     split_tools,
 )
 from email_agent.mcp_client import open_session
+from email_mcp.config import settings
+from email_mcp.models import ReplyPreview
+
+
+async def _render(pending: PendingAction, cli_tools: dict) -> str:
+    """The preview to approve. For replies, ask the server who will get it."""
+    if pending.kind != "reply":
+        return pending.rendered
+    result = await cli_tools[PREVIEW_REPLY_TOOL].ainvoke(
+        {k: pending.payload[k] for k in ("message_id", "reply_all")}
+    )
+    # The MCP adapter returns either a string or a list of text blocks.
+    if not isinstance(result, str):
+        result = "".join(block["text"] for block in result)
+    return render_reply(ReplyPreview.model_validate_json(result), pending.payload["body"])
 
 
 async def _handle_pending(gate: ApprovalGate, send_tools: dict) -> None:
@@ -29,10 +49,16 @@ async def _handle_pending(gate: ApprovalGate, send_tools: dict) -> None:
     if pending is None:
         return
 
+    try:
+        rendered = await _render(pending, send_tools)
+    except Exception as exc:  # noqa: BLE001 - no preview means no send
+        print(f"(error) could not preview the draft, nothing sent: {exc}\n")
+        return
+
     print("\n" + "-" * 60)
     print("DRAFT: not sent yet:")
     print("-" * 60)
-    print(pending.rendered)
+    print(printable(rendered))
     print("-" * 60)
 
     answer = input("Send this? [y/N] ").strip().lower()
@@ -51,7 +77,7 @@ async def _handle_pending(gate: ApprovalGate, send_tools: dict) -> None:
         # approved, not anything the model produced afterward.
         result = await real_tool.ainvoke(pending.payload)
         print(f"Sent. {result}\n")
-    except Exception as exc:  
+    except Exception as exc:  # noqa: BLE001 - report and keep chatting
         print(f"(error) send failed: {exc}\n")
 
 
@@ -63,6 +89,8 @@ async def chat() -> None:
 
         config = {"configurable": {"thread_id": str(uuid.uuid4())}}
 
+        if settings.email_provider == "demo":
+            print("DEMO MODE: fictional mailbox, nothing is really sent.")
         print("Email assistant ready. Type 'q','quit' or 'exit' to leave.\n")
         while True:
             try:
@@ -82,7 +110,7 @@ async def chat() -> None:
                 )
                 reply = result["messages"][-1].content
                 print(f"\nAgent: {reply}\n")
-            except Exception as exc:
+            except Exception as exc:  # noqa: BLE001 - keep the chat loop alive
                 print(f"\n(agent error) {exc}\n")
                 continue
 
@@ -90,6 +118,17 @@ async def chat() -> None:
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser(description="Chat with your email.")
+    parser.add_argument(
+        "--demo", action="store_true", help="use a fictional mailbox (no Google setup)"
+    )
+    if parser.parse_args().demo:
+        if settings.mcp_transport == "http":
+            parser.error(
+                "--demo needs the stdio transport; for HTTP, start the server "
+                "with EMAIL_PROVIDER=demo"
+            )
+        settings.email_provider = "demo"
     asyncio.run(chat())
 
 

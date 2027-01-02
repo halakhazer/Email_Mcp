@@ -1,2 +1,0 @@
-email_agent
-email_mcp

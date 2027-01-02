@@ -18,6 +18,8 @@ from typing import Literal
 
 from langchain_core.tools import BaseTool, tool
 
+from email_mcp.models import ReplyPreview
+
 # Maps a PendingAction.kind to the real MCP tool name that performs it.
 # Single source of truth: the CLI looks up the real tool through this map
 # rather than keeping its own copy that could drift out of sync.
@@ -26,6 +28,10 @@ REAL_TOOL_FOR = {"send": "send_email", "reply": "reply_to_email"}
 # The server-side tool names that actually send. Withheld from the agent.
 SEND_TOOL_NAMES = set(REAL_TOOL_FOR.values())
 
+# Server tools only the CLI calls: the send tools, plus the reply preview.
+PREVIEW_REPLY_TOOL = "preview_reply"
+CLI_ONLY_TOOL_NAMES = SEND_TOOL_NAMES | {PREVIEW_REPLY_TOOL}
+
 
 @dataclass
 class PendingAction:
@@ -33,7 +39,7 @@ class PendingAction:
 
     kind: Literal["send", "reply"]
     payload: dict          # exactly what will be passed to the real MCP tool
-    rendered: str          # human-readable preview shown before approval
+    rendered: str          # send: full preview; reply: body (CLI adds the rest)
 
 
 class ApprovalGate:
@@ -73,29 +79,34 @@ def _render_send(to: list[str], subject: str, body: str, cc: list[str]) -> str:
     return "\n".join(lines)
  
  
-def _render_reply(
-    *,
-    body: str,
-    reply_all: bool,
-    sender: str | None,
-    subject: str | None,
-    snippet: str | None,
-) -> str:
-    
-    lines: list[str] = []
-    if sender or subject or snippet:
-        lines.append("In reply to:")
-        if sender:
-            lines.append(f"  From:    {sender}")
-        if subject:
-            lines.append(f"  Subject: {subject}")
-        if snippet:
-            lines.append(f"  Excerpt: {snippet}")
-        lines.append("")
-    header = "Your reply (reply-all)" if reply_all else "Your reply"
-    lines += [f"{header}:", "", body]
+def _one_line(value: str) -> str:
+    """Keep untrusted header text from adding fake lines to the preview."""
+    return " ".join(value.splitlines())
+
+
+def render_reply(preview: ReplyPreview, body: str) -> str:
+    """Approval preview for a reply, built from server data, not model output."""
+    lines = [f"To:      {', '.join(preview.to)}"]
+    if preview.cc:
+        lines.append(f"Cc:      {', '.join(preview.cc)}")
+    lines += [
+        f"Subject: {_one_line(preview.subject)}",
+        "",
+        "In reply to:",
+        f"  From:    {_one_line(preview.original_from)}",
+        f"  Excerpt: {_one_line(preview.original_snippet)}",
+        "",
+        body,
+    ]
     return "\n".join(lines)
- 
+
+
+def printable(text: str) -> str:
+    """Show control and invisible characters as escapes, so none can hide text."""
+    return "".join(
+        c if c in "\n\t" or c.isprintable() else c.encode("unicode_escape").decode()
+        for c in text
+    )
 
 
 def make_proposal_tools(gate: ApprovalGate) -> list[BaseTool]:
@@ -127,49 +138,31 @@ def make_proposal_tools(gate: ApprovalGate) -> list[BaseTool]:
         )
  
     @tool
-    def propose_reply(
-        message_id: str,
-        body: str,
-        reply_all: bool = False,
-        replying_to_sender: str | None = None,
-        replying_to_subject: str | None = None,
-        original_snippet: str | None = None,
-    ) -> str:
+    def propose_reply(message_id: str, body: str, reply_all: bool = False) -> str:
         """Prepare a REPLY to an existing message for the user to review.
- 
+
         Use this to reply within an existing email thread. It does NOT send,
         the user must approve the draft afterward. Read the original message
-        first, then pass its sender, subject, and a short snippet here so the
-        user can see what they're replying to.
- 
+        first. Recipients and subject are filled in from that message.
+
         Args:
             message_id: The id of the message being replied to (from a
                 previous list/search/read result).
             body: Plain-text reply body.
             reply_all: If true, also Cc the other recipients of the original.
-            replying_to_sender: Sender of the original message (for the preview).
-            replying_to_subject: Subject of the original message (for the preview).
-            original_snippet: A short excerpt of the original (for the preview).
         """
         payload = {
             "message_id": message_id,
             "body": body,
             "reply_all": reply_all,
         }
-        rendered = _render_reply(
-            body=body,
-            reply_all=reply_all,
-            sender=replying_to_sender,
-            subject=replying_to_subject,
-            snippet=original_snippet,
-        )
-        return gate.stage(PendingAction("reply", payload, rendered))
- 
+        return gate.stage(PendingAction("reply", payload, body))
+
     return [propose_send, propose_reply]
  
  
 def split_tools(mcp_tools: list[BaseTool]) -> tuple[list[BaseTool], dict[str, BaseTool]]:
-    """Separate MCP tools into (safe tools for the agent, send tools by name).
+    """Separate MCP tools into (safe tools for the agent, CLI-only tools by name).
  
     The safe tools go to the agent. The send tools are kept aside so the CLI
     can invoke them directly after human approval.
@@ -177,7 +170,7 @@ def split_tools(mcp_tools: list[BaseTool]) -> tuple[list[BaseTool], dict[str, Ba
     safe: list[BaseTool] = []
     send: dict[str, BaseTool] = {}
     for t in mcp_tools:
-        if t.name in SEND_TOOL_NAMES:
+        if t.name in CLI_ONLY_TOOL_NAMES:
             send[t.name] = t
         else:
             safe.append(t)

@@ -7,6 +7,23 @@ A conversational email assistant built as two components:
 
 ---
 
+## Try it without Gmail
+
+Demo mode runs the agent on a fictional mailbox. It needs only an LLM key: no Google
+project, no sign-in, and nothing is really sent.
+
+```bash
+pip install -r requirements.lock.txt
+pip install -e .
+cp .env.example .env                 # add your LLM API key
+python -m email_agent.cli --demo
+```
+
+Try `Summarize the launch date thread`, or `What does the IT Support email want?`
+(it contains a prompt-injection attempt).
+
+---
+
 ## Quickstart 
 
 ```bash
@@ -54,7 +71,7 @@ You: Reply to the latest one from Sarah and say I'll send the numbers Thursday.
 │   CLI chat   │   (JSON-RPC/MCP)  │  MCP Server  │  OAuth2      │   Gmail   │
 │    loop      │◄─────────────────►│  (FastMCP)   │  Bearer      │    API    │
 │              │                   │              │◄────────────►│           │
-│  LangChain   │                   │  6 tools:    │              │           │
+│  LangChain   │                   │  7 tools:    │              │           │
 │  agent +     │                   │  list/read/  │              └───────────┘
 │  memory      │                   │  search/     │
 └──────┬───────┘                   │  send/reply/ |
@@ -122,6 +139,7 @@ The port is set by `MCP_HTTP_PORT` (default 8000); the server binds it and the a
 
 | Variable | Purpose |
 |---|---|
+| `EMAIL_PROVIDER` | `gmail` (default) or `demo` (fictional mailbox) |
 | `GOOGLE_CREDENTIALS_FILE` | Path to `credentials.json` (default `./credentials.json`) |
 | `GOOGLE_TOKEN_FILE` | Path to `token.json` (default `./token.json`) |
 | `LLM_PROVIDER` | `anthropic` or `openai` |
@@ -151,7 +169,7 @@ pip install -e ".[dev]"
 pytest -v
 ```
 
-The suite mocks the provider (no live Gmail) and covers MIME parsing, reply threading headers, the error taxonomy, and the approval gate, including that the send tools are withheld from the agent and that an injected email body cannot trigger an unapproved send.
+The suite mocks the provider (no live Gmail) and covers MIME parsing, reply threading headers, the error taxonomy, the reply preview, and the approval gate, including that the send tools are withheld from the agent and that an injected email body cannot trigger an unapproved send.
 
 ---
 
@@ -159,13 +177,14 @@ The suite mocks the provider (no live Gmail) and covers MIME parsing, reply thre
 
 ```
 src/email_mcp/          MCP server
-  mcp_server.py         FastMCP instance + 5 tools
+  mcp_server.py         FastMCP instance + 7 tools
   models.py             response schemas
   errors.py             error taxonomy + HTTP mapping
   config.py             settings
   auth/                 OAuth token store (refresh + persist)
   providers/
     base.py             EmailProvider protocol
+    demo/               in-memory fictional mailbox
     gmail/              Gmail client, MIME parsing, compose, provider
 src/email_agent/        MCP client + agent
   mcp_client.py         persistent stdio session

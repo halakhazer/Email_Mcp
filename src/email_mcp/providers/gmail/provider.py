@@ -10,13 +10,21 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 from email.utils import parsedate_to_datetime
 
 from email_mcp.errors import NotFoundError, ValidationError
-from email_mcp.models import Attachment, EmailDetail, EmailThread, EmailPage, EmailSummary, SendResult 
+from email_mcp.models import (
+    Attachment,
+    EmailDetail,
+    EmailPage,
+    EmailSummary,
+    EmailThread,
+    ReplyPreview,
+    SendResult,
+)
+from email_mcp.providers.gmail import compose, parsing
 from email_mcp.providers.gmail.client import GmailHttpClient
-from email_mcp.providers.gmail import parsing, compose
 
 logger = logging.getLogger(__name__)
 
@@ -183,7 +191,7 @@ class GmailProvider:
         """
         internal = message.get("internalDate")
         if internal:
-            return datetime.fromtimestamp(int(internal) / 1000, tz=timezone.utc)
+            return datetime.fromtimestamp(int(internal) / 1000, tz=UTC)
         # Fallback: RFC 2822 Date header.
         raw = headers.get("date")
         if raw:
@@ -191,7 +199,7 @@ class GmailProvider:
                 return parsedate_to_datetime(raw)
             except (TypeError, ValueError):
                 pass
-        return datetime.fromtimestamp(0, tz=timezone.utc)
+        return datetime.fromtimestamp(0, tz=UTC)
 
     async def send_email(
         self,
@@ -209,6 +217,40 @@ class GmailProvider:
             thread_id=sent.get("threadId", ""),
         )
 
+    async def _fetch_original(self, message_id: str) -> dict:
+        """Fetch the message being replied to (headers, threadId, snippet)."""
+        if not message_id:
+            raise ValidationError("message_id is required.")
+        original = await self._http.get(
+            f"/messages/{message_id}",
+            params={
+                "format": "metadata",
+                "metadataHeaders": [
+                    "From", "To", "Cc", "Subject", "Message-ID", "References",
+                ],
+            },
+        )
+        if not original:
+            raise NotFoundError(f"Message {message_id} not found.")
+        return original
+
+    async def preview_reply(
+        self, *, message_id: str, reply_all: bool = False
+    ) -> ReplyPreview:
+        """Describe the reply reply_to_email would send, without sending it."""
+        original = await self._fetch_original(message_id)
+        headers = parsing.extract_headers(original.get("payload", {}))
+        to, cc = compose.reply_recipients(
+            headers, reply_all=reply_all, self_address=await self._self_address()
+        )
+        return ReplyPreview(
+            to=to,
+            cc=cc,
+            subject=compose.reply_subject(headers),
+            original_from=headers.get("from", ""),
+            original_snippet=original.get("snippet", ""),
+        )
+
     async def reply_to_email(
         self,
         *,
@@ -222,21 +264,8 @@ class GmailProvider:
         builds the reply MIME, and sends it with the original threadId so
         Gmail keeps it in the same conversation.
         """
-        if not message_id:
-            raise ValidationError("message_id is required.")
-
         # Need the original's headers AND its threadId to thread correctly.
-        original = await self._http.get(
-            f"/messages/{message_id}",
-            params={
-                "format": "metadata",
-                "metadataHeaders": [
-                    "From", "To", "Cc", "Subject", "Message-ID", "References",
-                ],
-            },
-        )
-        if not original:
-            raise NotFoundError(f"Message {message_id} not found.")
+        original = await self._fetch_original(message_id)
 
         headers = parsing.extract_headers(original.get("payload", {}))
         thread_id = original["threadId"]
@@ -258,7 +287,7 @@ class GmailProvider:
         )
 
 
-    async def get_thread(self, thread_id: str) -> "EmailThread":
+    async def get_thread(self, thread_id: str) -> EmailThread:
         """Fetch all messages in a thread, oldest first."""
         if not thread_id:
             raise ValidationError("thread_id is required.")
@@ -290,6 +319,6 @@ class GmailProvider:
             try:
                 profile = await self._http.get("/profile")
                 self._cached_self = profile.get("emailAddress")
-            except Exception:
+            except Exception:  # noqa: BLE001 - best-effort lookup
                 self._cached_self = None
         return self._cached_self

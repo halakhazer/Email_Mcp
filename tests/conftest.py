@@ -7,13 +7,24 @@ compose, error mapping) use raw payloads and don't need it.
 
 from __future__ import annotations
 
-from datetime import datetime
+import os
+from datetime import UTC, datetime
 
 import pytest
 
 from email_mcp.errors import NotFoundError, ValidationError
-from email_mcp.models import EmailDetail, EmailPage, EmailSummary, SendResult, EmailThread
+from email_mcp.models import (
+    EmailDetail,
+    EmailPage,
+    EmailSummary,
+    EmailThread,
+    ReplyPreview,
+    SendResult,
+)
 from email_mcp.providers.base import EmailProvider
+
+# Settings insists on an LLM key at import time; tests never call a model.
+os.environ.setdefault("ANTHROPIC_API_KEY", "test-key")
 
 
 class FakeProvider:
@@ -30,7 +41,7 @@ class FakeProvider:
                 to=["me@example.com"],
                 cc=[],
                 subject="Q3 Budget Review",
-                date=datetime(2026, 7, 24, 9, 0, 0),
+                date=datetime(2026, 7, 24, 9, 0, 0, tzinfo=UTC),
                 snippet="Can you send the latest numbers?",
                 unread=True,
                 body_text="Hi, can you send the latest numbers by Thursday?",
@@ -60,6 +71,16 @@ class FakeProvider:
             raise ValidationError("At least one recipient is required.")
         self.sent.append({"to": to, "subject": subject, "body": body, "cc": cc or []})
         return SendResult(message_id="sent1", thread_id="newthread")
+
+    async def preview_reply(self, *, message_id, reply_all=False) -> ReplyPreview:
+        original = await self.read_email(message_id)
+        return ReplyPreview(
+            to=["sarah@example.com"],
+            cc=["team@example.com"] if reply_all else [],
+            subject=f"Re: {original.subject}",
+            original_from=original.from_,
+            original_snippet=original.snippet,
+        )
 
     async def reply_to_email(self, *, message_id, body, reply_all=False) -> SendResult:
         if message_id not in self._messages:

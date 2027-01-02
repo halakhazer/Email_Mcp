@@ -1,4 +1,4 @@
-"""FastMCP server exposing the mailbox as five tools.
+"""FastMCP server exposing the mailbox as tools.
 
 Design:
   * A lifespan context manager builds the shared resources ONCE at startup
@@ -28,7 +28,9 @@ from email_mcp.auth.google_oauth import TokenStore
 from email_mcp.config import settings
 from email_mcp.errors import ProviderError, RateLimitError
 from email_mcp.logging_setup import configure_logging
-from email_mcp.models import EmailDetail, EmailThread, EmailPage, SendResult
+from email_mcp.models import EmailDetail, EmailPage, EmailThread, ReplyPreview, SendResult
+from email_mcp.providers.base import EmailProvider
+from email_mcp.providers.demo.provider import DemoProvider
 from email_mcp.providers.gmail.client import GmailHttpClient
 from email_mcp.providers.gmail.provider import GmailProvider
 from email_mcp.tool_logging import log_tool
@@ -40,7 +42,7 @@ logger = logging.getLogger(__name__)
 class AppResources:
     """Shared, process-lifetime resources built once in the lifespan."""
 
-    provider: GmailProvider
+    provider: EmailProvider
 
 
 class _Holder:
@@ -49,7 +51,7 @@ class _Holder:
     resources: AppResources | None = None
 
 
-def _provider() -> GmailProvider:
+def _provider() -> EmailProvider:
     if _Holder.resources is None:
         raise ToolError("Server not initialized.")
     return _Holder.resources.provider
@@ -62,10 +64,15 @@ async def lifespan(_server: FastMCP) -> AsyncGenerator[None]:
     logger.info("Starting email MCP server.")
 
     http_client = httpx.AsyncClient(timeout=30.0)
-    token_store = TokenStore(
-        settings.google_credentials_file, settings.google_token_file
-    )
-    provider = GmailProvider(GmailHttpClient(token_store, http_client))
+    provider: EmailProvider
+    if settings.email_provider == "demo":
+        logger.info("Demo mode: using the in-memory mailbox.")
+        provider = DemoProvider()
+    else:
+        token_store = TokenStore(
+            settings.google_credentials_file, settings.google_token_file
+        )
+        provider = GmailProvider(GmailHttpClient(token_store, http_client))
     _Holder.resources = AppResources(provider=provider)
 
     try:
@@ -187,6 +194,23 @@ async def send_email(
     """
     try:
         return await _provider().send_email(to=to, subject=subject, body=body, cc=cc)
+    except ProviderError as exc:
+        raise _tool_error(exc) from exc
+
+
+@mcp.tool
+@log_tool
+async def preview_reply(message_id: str, reply_all: bool = False) -> ReplyPreview:
+    """Show who a reply would go to and its subject. Sends nothing.
+
+    Args:
+        message_id: The id of the message being replied to.
+        reply_all: If true, include the other recipients of the original.
+    """
+    try:
+        return await _provider().preview_reply(
+            message_id=message_id, reply_all=reply_all
+        )
     except ProviderError as exc:
         raise _tool_error(exc) from exc
 
