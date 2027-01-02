@@ -16,6 +16,9 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
+    # Mailbox: real Gmail, or a fictional in-memory one that needs no Google setup
+    email_provider: Literal["gmail", "demo"] = "gmail"
+
     # Google OAuth
     google_credentials_file: Path = Path("./credentials.json")
     google_token_file: Path = Path("./token.json")

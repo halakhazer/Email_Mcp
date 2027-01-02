@@ -7,6 +7,23 @@ A conversational email assistant built as two components:
 
 ---
 
+## Try it without Gmail
+
+Demo mode runs the agent on a fictional mailbox. It needs only an LLM key: no Google
+project, no sign-in, and nothing is really sent.
+
+```bash
+pip install -r requirements.lock.txt
+pip install -e .
+cp .env.example .env                 # add your LLM API key
+python -m email_agent.cli --demo
+```
+
+Try `Summarize the launch date thread`, or `What does the IT Support email want?`
+(it contains a prompt-injection attempt).
+
+---
+
 ## Quickstart 
 
 ```bash
@@ -122,6 +139,7 @@ The port is set by `MCP_HTTP_PORT` (default 8000); the server binds it and the a
 
 | Variable | Purpose |
 |---|---|
+| `EMAIL_PROVIDER` | `gmail` (default) or `demo` (fictional mailbox) |
 | `GOOGLE_CREDENTIALS_FILE` | Path to `credentials.json` (default `./credentials.json`) |
 | `GOOGLE_TOKEN_FILE` | Path to `token.json` (default `./token.json`) |
 | `LLM_PROVIDER` | `anthropic` or `openai` |
@@ -166,6 +184,7 @@ src/email_mcp/          MCP server
   auth/                 OAuth token store (refresh + persist)
   providers/
     base.py             EmailProvider protocol
+    demo/               in-memory fictional mailbox
     gmail/              Gmail client, MIME parsing, compose, provider
 src/email_agent/        MCP client + agent
   mcp_client.py         persistent stdio session

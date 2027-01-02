@@ -10,6 +10,7 @@ Wires together:
 
 from __future__ import annotations
 
+import argparse
 import asyncio
 import uuid
 
@@ -25,6 +26,7 @@ from email_agent.approval import (
     split_tools,
 )
 from email_agent.mcp_client import open_session
+from email_mcp.config import settings
 from email_mcp.models import ReplyPreview
 
 
@@ -87,6 +89,8 @@ async def chat() -> None:
 
         config = {"configurable": {"thread_id": str(uuid.uuid4())}}
 
+        if settings.email_provider == "demo":
+            print("DEMO MODE: fictional mailbox, nothing is really sent.")
         print("Email assistant ready. Type 'q','quit' or 'exit' to leave.\n")
         while True:
             try:
@@ -114,6 +118,17 @@ async def chat() -> None:
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser(description="Chat with your email.")
+    parser.add_argument(
+        "--demo", action="store_true", help="use a fictional mailbox (no Google setup)"
+    )
+    if parser.parse_args().demo:
+        if settings.mcp_transport == "http":
+            parser.error(
+                "--demo needs the stdio transport; for HTTP, start the server "
+                "with EMAIL_PROVIDER=demo"
+            )
+        settings.email_provider = "demo"
     asyncio.run(chat())
 
 
